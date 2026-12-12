@@ -10,57 +10,41 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_DIR = os.path.join(BASE_DIR, "config", "config")
 
 
-def load_region_config(region: str):
-    region_clean = (region or "br").strip().lower()
-    mapping = {
+def get_region_config(region: str):
+    region_key = (region or "br").strip().lower()
+    files = {
         "br": "br_config.json",
         "ind": "ind_config.json",
         "europe": "europe_config.json",
         "eu": "europe_config.json",
     }
-    filename = mapping.get(region_clean, "br_config.json")
-    filepath = os.path.join(CONFIG_DIR, filename)
-
-    if not os.path.exists(filepath):
-        return []
-
-    with open(filepath, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    return data if isinstance(data, list) else []
+    path = os.path.join(CONFIG_DIR, files.get(region_key, "br_config.json"))
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 @app.route("/", methods=["GET"])
-def home():
-    return jsonify({
-        "status": "ok",
-        "service": "ff-like-api",
-        "endpoints": ["/", "/like?uid=<uid>&region=br"]
-    }), 200
+def index():
+    return jsonify({"status": "ok", "api": "ff-like-api"})
 
 
 @app.route("/like", methods=["GET"])
-def like_endpoint():
+def like():
     uid = (request.args.get("uid") or "").strip()
     region = (request.args.get("region") or "br").strip().lower()
 
-    if not uid:
-        return jsonify({
-            "error": "El parámetro 'uid' es obligatorio."
-        }), 400
+    if not uid or len(uid) < 5:
+        return jsonify({"error": "uid inválido"}), 400
 
-    if len(uid) < 5:
-        return jsonify({
-            "error": "El 'uid' debe tener al menos 5 caracteres."
-        }), 400
-
-    config_entries = load_region_config(region)
-
+    config_data = get_region_config(region)
     return jsonify({
-        "status": "success",
+        "status": "ok",
         "uid": uid,
         "region": region,
-        "config_count": len(config_entries)
-    }), 200
+        "config": config_data,
+    })
 
 
 if __name__ == "__main__":
